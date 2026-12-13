@@ -1,0 +1,17 @@
+[project]
+name = "rag-openshift"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "gunicorn>=22.0",
+    "openai>=1.50,<2",
+    "pgvector>=0.3.2",
+    "psycopg[binary,pool]>=3.2,<4",
+    "pypdf>=4.0",
+    "pytest>=9.2.0",
+    "python-multipart>=0.0.9",
+    "uvicorn[standard]>=0.30",
+]

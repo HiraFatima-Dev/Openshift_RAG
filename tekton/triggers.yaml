@@ -1,0 +1,67 @@
+# GitHub push webhook -> PipelineRun
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerBinding
+metadata:
+  name: github-push
+spec:
+  params:
+    - name: git-url
+      value: $(body.repository.clone_url)
+    - name: revision
+      value: $(body.after)
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: rag-pipeline-template
+spec:
+  params:
+    - name: git-url
+    - name: revision
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: rag-pipeline-run-
+      spec:
+        pipelineRef:
+          name: rag-pipeline
+        taskRunTemplate:
+          serviceAccountName: pipeline
+        params:
+          - name: git-url
+            value: $(tt.params.git-url)
+          - name: revision
+            value: $(tt.params.revision)
+        workspaces:
+          - name: source
+            volumeClaimTemplate:
+              spec:
+                accessModes: [ReadWriteOnce]
+                resources:
+                  requests:
+                    storage: 1Gi
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: EventListener
+metadata:
+  name: github-listener
+spec:
+  serviceAccountName: pipeline
+  triggers:
+    - name: push-to-main
+      interceptors:
+        - ref: {name: github}
+          params:
+            - name: secretRef
+              value: {secretName: github-webhook-secret, secretKey: secretToken}
+            - name: eventTypes
+              value: [push]
+        - ref: {name: cel}
+          params:
+            - name: filter
+              value: "body.ref == 'refs/heads/main'"
+      bindings:
+        - ref: github-push
+      template:
+        ref: rag-pipeline-template

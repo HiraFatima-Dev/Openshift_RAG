@@ -1,0 +1,70 @@
+# Requires the "Red Hat OpenShift Pipelines" operator.
+# clone -> test -> S2I build + rollout
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: rag-pipeline
+spec:
+  params:
+    - name: git-url
+      type: string
+    - name: revision
+      type: string
+      default: main
+    - name: build-config
+      type: string
+      default: rag-api
+    - name: deployment
+      type: string
+      default: rag-api
+  workspaces:
+    - name: source
+  tasks:
+    - name: fetch-source
+      taskRef:
+        resolver: cluster
+        params:
+          - {name: kind, value: task}
+          - {name: name, value: git-clone}
+          - {name: namespace, value: openshift-pipelines}
+      workspaces:
+        - {name: output, workspace: source}
+      params:
+        - {name: url, value: $(params.git-url)}
+        - {name: revision, value: $(params.revision)}
+        - {name: deleteExisting, value: "true"}
+
+    - name: run-tests
+      runAfter: [fetch-source]
+      workspaces:
+        - {name: source, workspace: source}
+      taskSpec:
+        workspaces:
+          - name: source
+        steps:
+          - name: pytest
+            image: registry.access.redhat.com/ubi9/python-311:latest
+            workingDir: $(workspaces.source.path)
+            script: |
+              #!/usr/bin/env bash
+              set -euo pipefail
+              pip install --user --quiet -r requirements-dev.txt
+              python -m pytest -q
+
+    - name: build-and-deploy
+      runAfter: [run-tests]
+      params:
+        - {name: build-config, value: $(params.build-config)}
+        - {name: deployment, value: $(params.deployment)}
+      taskSpec:
+        params:
+          - name: build-config
+          - name: deployment
+        steps:
+          - name: oc
+            image: quay.io/openshift/origin-cli:latest
+            script: |
+              #!/usr/bin/env bash
+              set -euo pipefail
+              oc start-build $(params.build-config) --follow --wait
+              oc rollout status deployment/$(params.deployment) --timeout=300s

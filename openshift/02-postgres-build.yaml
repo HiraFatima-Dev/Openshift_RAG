@@ -1,0 +1,29 @@
+# Builds the pgvector-enabled Postgres image inside the cluster (Docker strategy).
+# ${GIT_URL} / ${GIT_REF} are substituted by scripts/deploy.sh (sed).
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: postgres-pgvector
+  labels: {app: postgres}
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: postgres-pgvector
+  labels: {app: postgres}
+spec:
+  source:
+    type: Git
+    git:
+      uri: ${GIT_URL}
+      ref: ${GIT_REF}
+    contextDir: postgres
+    # private repo? uncomment and create the secret (see README):
+    # sourceSecret: {name: github-token}
+  strategy:
+    type: Docker
+    dockerStrategy: {}
+  output:
+    to:
+      kind: ImageStreamTag
+      name: postgres-pgvector:latest

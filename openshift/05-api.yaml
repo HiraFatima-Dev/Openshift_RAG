@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rag-api
+  labels: {app: rag-api}
+  annotations:
+    # roll out automatically whenever a new image is pushed to rag-api:latest
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"rag-api:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"rag-api\")].image"}]'
+spec:
+  replicas: 1                 # raise to 2+ on a bigger cluster
+  selector:
+    matchLabels: {app: rag-api}
+  template:
+    metadata:
+      labels: {app: rag-api}
+    spec:
+      containers:
+        - name: rag-api
+          image: rag-api:latest
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef: {name: rag-config}
+            - secretRef: {name: rag-secrets}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 768Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rag-api
+  labels: {app: rag-api}
+spec:
+  selector: {app: rag-api}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

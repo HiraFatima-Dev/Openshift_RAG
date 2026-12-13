@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rag-config
+  labels: {app: rag-api}
+data:
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_NAME: ragdb
+  EMBEDDING_MODEL: text-embedding-3-small
+  EMBEDDING_DIM: "1536"
+  CHAT_MODEL: gpt-4o-mini
+  TOP_K: "5"
+  CHUNK_SIZE: "800"
+  CHUNK_OVERLAP: "150"
+  APP_MODULE: app.main:app
+  APP_CONFIG: gunicorn.conf.py

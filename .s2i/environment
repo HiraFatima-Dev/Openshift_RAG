@@ -1,0 +1,2 @@
+APP_MODULE=app.main:app
+APP_CONFIG=gunicorn.conf.py

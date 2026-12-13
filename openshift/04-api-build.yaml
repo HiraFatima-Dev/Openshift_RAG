@@ -1,0 +1,39 @@
+# S2I (Source-to-Image) build of the FastAPI app straight from GitHub.
+# ${GIT_URL} / ${GIT_REF} are substituted by scripts/deploy.sh (sed).
+# Builds are started explicitly (`oc start-build rag-api`) by CI/CD or deploy.sh.
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: rag-api
+  labels: {app: rag-api}
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: rag-api
+  labels: {app: rag-api}
+spec:
+  runPolicy: Serial
+  source:
+    type: Git
+    git:
+      uri: ${GIT_URL}
+      ref: ${GIT_REF}
+    # private repo? uncomment and create the secret (see README):
+    # sourceSecret: {name: github-token}
+  strategy:
+    type: Source
+    sourceStrategy:
+      from:
+        kind: ImageStreamTag
+        namespace: openshift
+        name: python:3.11-ubi9      # verify: oc get is python -n openshift -o jsonpath='{.status.tags[*].tag}'
+      env:
+        - name: APP_MODULE
+          value: app.main:app
+        - name: APP_CONFIG
+          value: gunicorn.conf.py
+  output:
+    to:
+      kind: ImageStreamTag
+      name: rag-api:latest
